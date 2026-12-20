@@ -1,0 +1,31 @@
+name: Docker
+on:
+  push:
+    paths:
+      - 'starter/**'
+      - '.github/workflows/docker.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: starter
+        run: |
+          docker build -t hw5-mcp .
+          docker run -d --rm --name hw5-mcp -p 127.0.0.1:8000:8000 hw5-mcp
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/healthz
+          echo
+          docker ps --filter name=hw5-mcp
+          url=http://127.0.0.1:8000/mcp
+          accept='Accept: application/json, text/event-stream'
+          version='MCP-Protocol-Version: 2025-11-25'
+          curl -sS "$url" -H "$accept" --json '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"hw5","version":"1.0"}}}'
+          echo
+          curl -sS -i "$url" -H "$accept" -H "$version" --json '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+          curl -sS "$url" -H "$accept" -H "$version" --json '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+          echo
+          curl -sS "$url" -H "$accept" -H "$version" --json '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lookup_club_room","arguments":{"club_id":"orbit"}}}'
+          echo
+          docker stop hw5-mcp
